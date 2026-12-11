@@ -18,6 +18,12 @@ A Jira-style ticketing app for a two-arm robot fleet. It runs two ways from the 
   robot-arm-sim), moves earlier generated tickets along, and updates robot health
   (working / in shop / fixed and ready to deploy / idle). It prints database writes.
 
+## Try the demo
+
+**https://timhfleet.github.io/robot-fleet-tickets/** is a sandbox: it loads sample tickets (`demo.json`) the first time
+you open it, moved forward so they are dated today, and saves anything you change in your own browser only.
+Rebuild the samples from the database with `python app.py export-demo`.
+
 ## Run the Python version
 
 ```

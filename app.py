@@ -7,6 +7,7 @@ On your computer it uses a SQLite file (tickets.db). On a server it uses Postgre
   python app.py --port 8000              use another port
   python app.py feed                     add today's simulated tickets (daily_tickets.py)
   python app.py feed --backfill 14       also fill in the last 14 days (done automatically when the database is empty)
+  python app.py export-demo              write demo.json, the sample tickets the page loads when it has no server (GitHub Pages)
 
 On a server (see render.yaml) it runs with gunicorn:  gunicorn app:app
 Settings, all optional:
@@ -193,15 +194,30 @@ def feed(backfill: int) -> None:
         print(f"Saved {saved} changes to {where}" + (f" ({skipped} skipped: changed by someone meanwhile)" if skipped else ""))
 
 
+def export_demo() -> None:
+    """Write demo.json: every ticket and robot, for the sandbox demo. The page moves the dates forward on load."""
+    with Store() as st:
+        tickets = [{**d["data"], "id": d["id"]} for d in st.list_docs("tickets")]
+        robots = {d["id"]: {**d["data"], "name": d["id"]} for d in st.list_docs("robots")}
+    newest = max([t.get("updated") or t.get("created") or 0 for t in tickets] + [r.get("since") or 0 for r in robots.values()])
+    out = HERE / "demo.json"
+    out.write_text(json.dumps({"newest": newest, "tickets": tickets, "robots": robots}, ensure_ascii=False), encoding="utf-8")
+    print(f"Wrote {out.name}: {len(tickets)} tickets, {len(robots)} robots")
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(description="Robot fleet tickets (Python version)")
     ap.add_argument("--port", type=int, default=5050)
     sub = ap.add_subparsers(dest="cmd")
     fp = sub.add_parser("feed", help="add today's simulated tickets")
     fp.add_argument("--backfill", type=int, default=0, help="also simulate this many past days")
+    sub.add_parser("export-demo", help="write demo.json for the sandbox demo")
     a = ap.parse_args()
     if a.cmd == "feed":
         feed(a.backfill)
+        return
+    if a.cmd == "export-demo":
+        export_demo()
         return
     with Store():
         pass  # create the table up front

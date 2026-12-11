@@ -542,7 +542,7 @@ function render(){
   $("#avs").innerHTML=owners.map(o=>`<button data-who="${esc(o)}" aria-pressed="${who===o}" aria-label="Show tickets for ${esc(o)}">${avatar(o)}</button>`).join("")+`<button data-who="" aria-pressed="${who===""}" aria-label="Show unassigned">${avatar("")}</button>`;
   const L=shown(),filt=qf.size||who!==null||$("#q").value||$("#fs").value;
   $("#clr").hidden=!filt;$("#count").textContent=filt?`${L.length} of ${T.length}`:"";
-  $("#note").textContent=mode==="loading"?"Loading tickets…":mode==="error"?"Couldn't reach the shared ticket list. Reload the page to try again.":mode==="local"?"Not connected to the shared list: tickets you add here are saved in this browser only.":T.some(t=>t.sample)?"Tickets marked “sample” are examples. Open one and delete it when you're ready.":"";
+  $("#note").textContent=mode==="loading"?"Loading tickets…":mode==="error"?"Couldn't reach the shared ticket list. Reload the page to try again.":mode==="local"?(demo||ls("tk-demo")?"Demo with sample tickets: try anything. Your changes are saved in this browser only.":"Not connected to the shared list: tickets you add here are saved in this browser only."):T.some(t=>t.sample)?"Tickets marked “sample” are examples. Open one and delete it when you're ready.":"";
   if(mode!=="loading"){
     if(view==="board"){
       const week=Date.now()-7*864e5;
@@ -796,9 +796,15 @@ $("#modeb").addEventListener("click",()=>setMode(isDark()?"light":"dark"));
 setMode(ls("tk-mode")||"");
 
 /* start */
+let demo=false;
 const h0=location.hash.slice(1),v0=ls("tk-view");view=VIEWS.includes(h0)?h0:VIEWS.includes(v0)?v0:"board";
 const timer=setTimeout(()=>{if(mode==="loading"){mode="error";render()}},10000);
-function goLocal(){clearTimeout(timer);mode="local";try{T=JSON.parse(ls("tk-local")||"[]")}catch(e){T=[]}try{R=JSON.parse(ls("tk-robots")||"{}")||{}}catch(e){R={}}render()}
+function goLocal(){clearTimeout(timer);mode="local";try{T=JSON.parse(ls("tk-local")||"[]")}catch(e){T=[]}try{R=JSON.parse(ls("tk-robots")||"{}")||{}}catch(e){R={}}render();if(!ls("tk-local"))loadDemo()}
+/* sandbox demo (e.g. on GitHub Pages): the first visit loads sample tickets from demo.json, moved forward so the
+   newest one is from today; after that, everything the visitor does is saved in their own browser only */
+async function loadDemo(){try{const r=await fetch("demo.json",{cache:"no-store"});if(!r.ok)return;const d=await r.json();
+  const shift=Date.now()-d.newest,move=v=>typeof v==="number"&&v>1e12?v+shift:Array.isArray(v)?v.map(move):v&&typeof v==="object"?Object.fromEntries(Object.entries(v).map(([k,x])=>[k,move(x)])):v;
+  if(ls("tk-local"))return;T=move(d.tickets);R=move(d.robots);demo=true;ls("tk-local",JSON.stringify(T));ls("tk-robots",JSON.stringify(R));ls("tk-demo","1");render()}catch(e){}}
 render();
 /* run with the Python server (python app.py): save tickets in its SQLite database through a small REST API,
    shaped like the artifact database so the rest of the page does not change */
