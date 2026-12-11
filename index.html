@@ -235,6 +235,13 @@ dialog::backdrop{background:#0b0d10b3}
 .toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:8px 8px 8px 18px;border-radius:12px;opacity:0;transition:opacity .2s;pointer-events:none;display:flex;gap:12px;align-items:center;min-height:46px;z-index:9;box-shadow:0 8px 30px #0005}
 .toast.on{opacity:1;pointer-events:auto}
 .toast button{border:0;background:none;color:inherit;font-weight:700;text-decoration:underline;min-height:36px}
+/* simpler form: the extras live under More details */
+.more{grid-column:1/-1;border-top:1px solid var(--line);padding-top:6px}
+.more summary{cursor:pointer;font-weight:600;color:var(--blue);min-height:40px;display:flex;align-items:center}
+.more .f2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px;padding-top:8px}
+.more .f2 .w{grid-column:1/-1}
+.ctop .pp{margin-left:0}.ctop .who{margin-left:auto}
+@media(max-width:760px){.more .f2{grid-template-columns:minmax(0,1fr)}}
 @media(prefers-reduced-motion:reduce){.toast{transition:none}.card.flash,.rc.flash{animation:none}.card:hover{transform:none}}
 @media(max-width:1100px){.tiles,.ftiles{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:860px){.det{grid-template-columns:minmax(0,1fr)}.ds{border-left:0;border-top:1px solid var(--line)}.reps{grid-template-columns:minmax(0,1fr)}}
@@ -252,7 +259,7 @@ dialog::backdrop{background:#0b0d10b3}
   <button class="nav" data-go="fleet"><svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="2" width="10" height="8" rx="2"/><path d="M6 13v3M12 13v3M4 13h10"/><circle cx="7" cy="6" r=".8" fill="currentColor"/><circle cx="11" cy="6" r=".8" fill="currentColor"/></svg><span class="t">Fleet health</span><span class="nb hot" id="nb-fleet"></span></button>
   <button class="nav" data-go="reports"><svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 16V9M9 16V3M15 16v-5"/></svg><span class="t">Reports</span></button>
   <div class="you"><span id="youav"></span><div><small>You are</small><input id="me" placeholder="Type your name" aria-label="Your name" maxlength="60"></div></div>
-  <div class="keys"><kbd>C</kbd> create · <kbd>/</kbd> search · <kbd>D</kbd> day/night<br><kbd>B</kbd> <kbd>L</kbd> <kbd>F</kbd> <kbd>R</kbd> switch view</div>
+  <div class="keys" hidden><kbd>C</kbd> create · <kbd>/</kbd> search · <kbd>D</kbd> day/night<br><kbd>B</kbd> <kbd>L</kbd> <kbd>F</kbd> <kbd>R</kbd> switch view</div>
 </aside>
 <main>
   <div class="head"><div><h1 id="vt">Board</h1><p class="sub" id="vsub"></p></div><div class="hbtns"><button class="ico" id="modeb" type="button"></button><button class="btn pri" id="newb">+ Create ticket</button></div></div>
@@ -266,14 +273,14 @@ dialog::backdrop{background:#0b0d10b3}
     <label class="srch"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2"><circle cx="9" cy="9" r="6"/><path d="M14 14l4 4"/></svg><input id="q" type="search" placeholder="Search tickets, robots, people…" aria-label="Search"></label>
     <div class="chips">
     <button class="chip" data-qf="mine">Mine</button>
-    <button class="chip" data-qf="un">Unassigned</button>
+    <button class="chip" data-qf="un" hidden>Unassigned</button>
     <button class="chip" data-qf="p1" style="--c:var(--red)"><span class="d"></span>Urgent</button>
     <button class="chip" data-qf="od" style="--c:var(--amber)"><span class="d"></span>Overdue</button>
-    <button class="chip" data-qf="mech">Mechanical</button>
-    <button class="chip" data-qf="recent">Updated today</button>
-    <select id="fs" aria-label="Site"><option value="">All sites</option></select>
-    <span class="sep"></span>
-    <div class="avs" id="avs" aria-label="Filter by person"></div>
+    <button class="chip" data-qf="mech" hidden>Mechanical</button>
+    <button class="chip" data-qf="recent" hidden>Updated today</button>
+    <select id="fs" aria-label="Site" hidden><option value="">All sites</option></select>
+    <span class="sep" hidden></span>
+    <div class="avs" id="avs" aria-label="Filter by person" hidden></div>
     <button class="clr" id="clr" hidden>Clear</button>
     <span class="count" id="count"></span>
     </div>
@@ -303,19 +310,21 @@ dialog::backdrop{background:#0b0d10b3}
   <div class="dh"><h2 id="nh">Create ticket</h2><button class="x" data-close aria-label="Close">×</button></div>
   <form class="f" id="nf">
     <div class="w note" id="shopx" hidden></div>
+    <label class="w">What's wrong? *<input name="title" required maxlength="120" placeholder="e.g. Left gripper not closing"></label>
+    <label>Robot<input name="robot" maxlength="40" list="robots" placeholder="e.g. Atlas-02"></label>
+    <label id="repl">Your name *<input name="reporter" required maxlength="60"></label>
+    <div class="w fl">How urgent?<div class="pris" id="npris"></div></div>
+    <details class="more"><summary>More details (optional)</summary><div class="f2">
+    <label class="w">Description<textarea name="desc" maxlength="4000" placeholder="What happened, when, error codes, what you already tried"></textarea></label>
+    <div class="w fl">Common problems (click to fill in)<div class="syms" id="syms"></div></div>
     <label>Type<select name="type"></select></label>
     <label>Category<select name="cat"></select></label>
-    <label class="w">Summary *<input name="title" required maxlength="120" placeholder="e.g. Left gripper not closing"></label>
-    <label>Robot<input name="robot" maxlength="40" list="robots" placeholder="e.g. Atlas-02"></label>
     <label>Site<input name="site" maxlength="40" list="sites" placeholder="e.g. Harbor View"></label>
-    <div class="w fl">Common problems (click to fill in)<div class="syms" id="syms"></div></div>
+    <label>Assignee<input name="owner" maxlength="60" placeholder="Leave empty if unsure"></label>
     <div class="w fl">Where on the robot? Click a joint or part
       <div class="rob"><div id="nsvg"></div><div class="rsel"><label>Part<select name="part"></select></label><label>Arm<select name="side"></select></label><span class="spec" id="nspec"></span></div></div></div>
-    <div class="w fl">Priority<div class="pris" id="npris"></div></div>
-    <label>Assignee<input name="owner" maxlength="60" placeholder="Leave empty if unsure"></label>
-    <label>Labels<input name="labels" maxlength="120" placeholder="comma, separated"></label>
-    <label class="w">Description<textarea name="desc" maxlength="4000" placeholder="What happened, when, error codes, what you already tried"></textarea></label>
-    <label>Reporter (you) *<input name="reporter" required maxlength="60"></label>
+    <label class="w">Labels<input name="labels" maxlength="120" placeholder="comma, separated"></label>
+    </div></details>
     <div class="acts"><label class="cb"><input type="checkbox" name="again"> Create another</label><button type="button" class="btn" data-close>Cancel</button><button class="btn pri" id="nsub">Create</button></div>
   </form>
 </dialog>
@@ -365,7 +374,7 @@ const SL=Object.fromEntries(STAT);
 const NEXT={new:"assigned",assigned:"progress",progress:"resolved",resolved:"closed"};
 const NEXTL={new:"Assign to me",assigned:"Start work",progress:"Resolve",resolved:"Close"};
 const CATS=["Mechanical","Hardware","Software","Network","Safety","Teleop / controls","Other"],TYPES=["Bug","Task","Improvement"];
-const PRIS=[["P1","Highest · robot down or safety"],["P2","High · working badly"],["P3","Medium · annoying"],["P4","Low · minor or idea"]];
+const PRIS=[["P1","Urgent · robot down or unsafe"],["P2","High · working badly"],["P3","Medium · annoying"],["P4","Low · minor"]];
 /* Two-arm robot: joint table from robot-arm-sim (kinematics.ts); fleet names and homes from tim-robot-fleet (sim.py) */
 const FLEET=["Atlas-01","Atlas-02","Atlas-03","Borealis-04","Borealis-05","Cirrus-06","Cirrus-07","Delta-08"];
 const HOMES=["Maple St","Harbor View","Elm Court","Cedar Loft","Pine Ridge","Oak Terrace"];
@@ -431,7 +440,7 @@ $('#df select[name=status]').innerHTML=STAT.map(([v,l])=>`<option value="${v}">$
 $('#df select[name=pri]').innerHTML=PRIS.map(([p,l])=>`<option value="${p}">${p} · ${l.split(" · ")[0]}</option>`).join("");
 $("#npris").innerHTML=PRIS.map(([p,l])=>`<label><input type="radio" name="pri" value="${p}"${p==="P3"?" checked":""}>${PI[p]}${l}</label>`).join("");
 const HINT={new:"Just reported, needs an owner",assigned:"Owner picked, not started",progress:"Being fixed now",resolved:"Fixed in the last 7 days"};
-$("#board").innerHTML=STAT.slice(0,4).map(([s,l])=>`<section class="colm" data-s="${s}" id="col-${s}"><h2>${l} <span class="cnt" data-c="${s}">0</span></h2><div class="hint">${HINT[s]}</div><div data-cards="${s}"></div>${s==="new"?`<form class="inl" id="inl" hidden><input name="t" placeholder="What needs doing?" maxlength="120" aria-label="Summary" required><input name="r" placeholder="Robot ID (optional)" maxlength="40" aria-label="Robot ID"><div class="row"><button class="btn sm pri">Create</button><button type="button" class="btn sm" id="inlx">Cancel</button></div></form><button class="add" id="inlb">+ Create</button>`:""}</section>`).join("");
+$("#board").innerHTML=STAT.slice(0,4).map(([s,l])=>`<section class="colm" data-s="${s}" id="col-${s}"><h2>${l} <span class="cnt" data-c="${s}">0</span></h2><div data-cards="${s}"></div>${s==="new"?`<form class="inl" id="inl" hidden><input name="t" placeholder="What needs doing?" maxlength="120" aria-label="Summary" required><input name="r" placeholder="Robot ID (optional)" maxlength="40" aria-label="Robot ID"><div class="row"><button class="btn sm pri">Create</button><button type="button" class="btn sm" id="inlx">Cancel</button></div></form><button class="add" id="inlb">+ Create</button>`:""}</section>`).join("");
 $("#jump").innerHTML=STAT.slice(0,4).map(([s,l])=>`<button data-j="${s}">${l} <span data-c="${s}">0</span></button>`).join("");
 $("#me").value=ls("tk-name")||"";
 for(const s of $$('select[name=part]'))s.innerHTML='<option value="">Not sure / not a part</option><optgroup label="Arm">'+PARTS.filter(p=>p.arm).map(p=>`<option value="${p.k}">${p.l}</option>`).join("")+'</optgroup><optgroup label="Body">'+PARTS.filter(p=>!p.arm).map(p=>`<option value="${p.k}">${p.l}</option>`).join("")+"</optgroup>";
@@ -489,12 +498,9 @@ const PRI_L={P1:"Urgent",P2:"High",P3:"Medium",P4:"Low"};
 function card(t){
   const nx=NEXT[t.status],lb=Array.isArray(t.labels)?t.labels:[],rs=R[t.robot]&&RS[R[t.robot].status];
   return `<article class="card p-${esc(t.pri)}${fresh.has(t.id)?" flash":""}" tabindex="0" draggable="true" data-id="${esc(t.id)}">
-<div class="ctop">${TI[typeOf(t)]}<span>${esc(key(t))}</span>${t.sample?"<span>· sample</span>":""}<span class="pp">${PRI_L[t.pri]||esc(t.pri)}</span></div>
+<div class="ctop"><span class="pp">${PRI_L[t.pri]||esc(t.pri)}</span>${over(t)?'<span class="flag">Overdue</span>':""}${t.sample?"<span>sample</span>":""}<span class="who">${avatar(t.owner)}</span></div>
 <div class="ct">${esc(t.title)}</div>
-${partLabel(t)?`<div class="cpart">${esc(partLabel(t))}</div>`:""}
-<div class="crob">${t.robot?`<span class="dot" style="--c:${rs?rs[1]:"var(--line)"}" title="${rs?rs[0]:"No status"}"></span>`:""}${esc(t.robot||"No robot")}${t.site?" · "+esc(t.site):""}${R[t.robot]&&R[t.robot].status==="shop"?' · <span class="hot">in shop</span>':""}</div>
-${lb.length?`<div class="lbls">${lb.map(x=>`<span class="lb">${esc(x)}</span>`).join("")}</div>`:""}
-<div class="cf"><span class="age" title="${isOpen(t)?"Age":"Time to fix"}">${isOpen(t)?dur(Date.now()-t.created)+" old":"Fixed in "+dur((t.resolvedAt||t.updated)-t.created)}</span>${over(t)?'<span class="flag">Overdue</span>':""}${avatar(t.owner)}</div>
+<div class="crob">${esc(t.robot||"No robot")}${R[t.robot]&&R[t.robot].status==="shop"?' · <span class="hot">in shop</span>':""}</div>
 ${nx?`<div class="qa"><button type="button" data-qa="${nx}">${NEXTL[t.status]} →</button></div>`:""}</article>`;
 }
 
@@ -508,8 +514,8 @@ function render(){
   $("#youav").innerHTML=avatar(me());
   const bits=[`${open.length} open ticket${open.length===1?"":"s"}`];if(p1N)bits.push(`${p1N} urgent`);if(odN)bits.push(`${odN} past target`);if(shopN)bits.push(`${shopN} robot${shopN===1?"":"s"} in the shop`);
   const work=Object.values(R).filter(r=>r.status==="working").length;
-  $("#vsub").textContent={board:"Drag a ticket to move it, or use the button on each card. ",list:"Click a column title to sort. ",fleet:`${work} of ${FLEET.length} robots working. `,reports:"Charts follow the filters below. "}[view]+(view==="fleet"?"":bits.join(" · "));
-  $("#tiles").hidden=view==="fleet"||view==="reports";$("#tools").hidden=view==="fleet";
+  $("#vsub").textContent={board:"",list:"",fleet:`${work} of ${FLEET.length} robots working. `,reports:""}[view]+(view==="fleet"?"":bits.join(" · "));
+  $("#tiles").hidden=true;$("#tools").hidden=view==="fleet";
   for(const b of $$(".tile"))b.setAttribute("aria-pressed",(b.dataset.t==="p1"&&qf.has("p1"))||(b.dataset.t==="od"&&qf.has("od")));
   for(const b of $$("[data-qf]"))b.setAttribute("aria-pressed",qf.has(b.dataset.qf));
   for(const b of $$("[data-go]"))b.toggleAttribute("aria-current",b.dataset.go===view),b.dataset.go===view&&b.setAttribute("aria-current","page");
@@ -667,7 +673,7 @@ $("#delb").addEventListener("click",async()=>{
 $("#dd").addEventListener("close",()=>{openId=null});
 
 /* create */
-function openCreate(){const f=$("#nf");f.reset();sym="";shopFor=null;$("#shopx").hidden=true;$("#nh").textContent="Create ticket";$("#nsub").textContent="Create";f.again.parentElement.hidden=false;f.reporter.value=me();npick();$("#nd").showModal();f.title.focus()}
+function openCreate(){const f=$("#nf");f.reset();sym="";shopFor=null;$("#shopx").hidden=true;$("#nh").textContent="Create ticket";$("#nsub").textContent="Create";f.again.parentElement.hidden=true;f.reporter.value=me();$("#repl").hidden=!!me();npick();$("#nd").showModal();f.title.focus()}
 $("#nf").addEventListener("change",e=>{if(e.target.name==="part"||e.target.name==="side")npick()});
 $("#nsvg").addEventListener("click",e=>{const h=e.target.closest("[data-part]");if(!h)return;const f=$("#nf");f.part.value=h.dataset.part;if(h.dataset.side)f.side.value=h.dataset.side;npick()});
 $("#dsvg").addEventListener("click",e=>{const h=e.target.closest("[data-part]");if(!h||!openId)return;
@@ -762,8 +768,16 @@ const h0=location.hash.slice(1),v0=ls("tk-view");view=VIEWS.includes(h0)?h0:VIEW
 const timer=setTimeout(()=>{if(mode==="loading"){mode="error";render()}},10000);
 function goLocal(){clearTimeout(timer);mode="local";try{T=JSON.parse(ls("tk-local")||"[]")}catch(e){T=[]}try{R=JSON.parse(ls("tk-robots")||"{}")||{}}catch(e){R={}}render()}
 render();
-if(!window.claude||!window.claude.use)goLocal();
-else window.claude.use("db").then(d=>{
+/* run with the Python server (python app.py): save tickets in its SQLite database through a small REST API,
+   shaped like the artifact database so the rest of the page does not change */
+function restDb(){
+  const collection=name=>({onSnapshot(cb,err){let last="";const tick=async()=>{try{const r=await fetch("api/"+name,{cache:"no-store"});if(!r.ok)throw new Error("server said "+r.status);
+    const list=await r.json(),sig=JSON.stringify(list);if(sig!==last){last=sig;cb({docs:list.map(x=>({id:x.id,data:()=>x.data}))})}}catch(e){if(err)err(e)}};tick();setInterval(tick,3000)}});
+  const doc=path=>{const [c,id]=path.split("/"),u="api/"+c+"/"+encodeURIComponent(id),send=async(o)=>{const r=await fetch(u,o);if(!r.ok)throw new Error("server said "+r.status)};
+    return {set:d=>send({method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify(d)}),delete:()=>send({method:"DELETE"})}};
+  return {collection,doc}}
+const inClaude=!!(window.claude&&window.claude.use),viaPython=!inClaude&&location.protocol.startsWith("http");
+(inClaude?window.claude.use("db"):viaPython?fetch("api/tickets",{cache:"no-store"}).then(r=>r.ok?restDb():null,()=>null):Promise.resolve(null)).then(d=>{
   if(!d){goLocal();return}
   db=d;
   db.collection("tickets").onSnapshot(s=>{
