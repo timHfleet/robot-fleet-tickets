@@ -231,6 +231,16 @@ dialog::backdrop{background:#0b0d10b3}
 .rc .acts2{display:flex;flex-wrap:wrap;gap:6px}
 .rc details{font-size:13px}.rc summary{cursor:pointer;color:var(--mute);min-height:28px}
 .rc details p{margin:4px 0}
+/* robots page */
+.rlist{display:grid;gap:14px}
+.rrow{background:var(--card);border-radius:14px;padding:16px 18px;box-shadow:var(--shadow);border-left:6px solid var(--c);display:grid;gap:12px}
+.rhead{display:flex;gap:12px;align-items:center;flex-wrap:wrap}.rhead h3{margin:0;font-size:19px}.rhead .m{font-size:13px;color:var(--mute)}
+.rhead .glyph{width:40px;height:40px;border-radius:11px;background:color-mix(in srgb,var(--c) 15%,transparent);color:var(--c);display:grid;place-items:center;flex:none}
+.rhead .glyph svg{width:24px;height:24px}.rhead .pill{margin-left:auto}
+.rstats{display:flex;gap:20px;flex-wrap:wrap;font-size:14px;color:var(--mute)}.rstats b{color:var(--ink);font:700 18px "Inter Tight";margin-right:4px}
+.rtk{box-shadow:none;border:1px solid var(--line)}.rtk td{font-size:14px}
+.sdot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px;background:var(--c)}
+.rrow details{font-size:13px}.rrow summary{cursor:pointer;color:var(--mute);min-height:28px}.rrow details p{margin:4px 0}
 /* toast */
 .toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:8px 8px 8px 18px;border-radius:12px;opacity:0;transition:opacity .2s;pointer-events:none;display:flex;gap:12px;align-items:center;min-height:46px;z-index:9;box-shadow:0 8px 30px #0005}
 .toast.on{opacity:1;pointer-events:auto}
@@ -256,6 +266,7 @@ dialog::backdrop{background:#0b0d10b3}
   <div class="proj"><span class="logo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6" y="3" width="12" height="9" rx="3"/><circle cx="10" cy="7.5" r=".9" fill="currentColor"/><circle cx="14" cy="7.5" r=".9" fill="currentColor"/><path d="M12 12v3M7 15h10v6H7zM4 16l3 1M20 16l-3 1"/></svg></span><div><b>Robot fleet</b><small>Ops tickets</small></div></div>
   <button class="nav" data-go="board"><svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="2" width="4" height="14" rx="1"/><rect x="8" y="2" width="4" height="9" rx="1"/><rect x="14" y="2" width="2" height="6" rx="1"/></svg><span class="t">Board</span><span class="nb" id="nb-board"></span></button>
   <button class="nav" data-go="list"><svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 4h14M2 9h14M2 14h14"/></svg><span class="t">List</span></button>
+  <button class="nav" data-go="robots"><svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="2" width="10" height="8" rx="2"/><path d="M6 13v3M12 13v3M4 13h10"/><circle cx="7" cy="6" r=".8" fill="currentColor"/><circle cx="11" cy="6" r=".8" fill="currentColor"/></svg><span class="t">Robots</span></button>
   <button class="nav" data-go="fleet"><svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="2" width="10" height="8" rx="2"/><path d="M6 13v3M12 13v3M4 13h10"/><circle cx="7" cy="6" r=".8" fill="currentColor"/><circle cx="11" cy="6" r=".8" fill="currentColor"/></svg><span class="t">Fleet health</span><span class="nb hot" id="nb-fleet"></span></button>
   <button class="nav" data-go="reports"><svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 16V9M9 16V3M15 16v-5"/></svg><span class="t">Reports</span></button>
   <div class="you"><span id="youav"></span><div><small>You are</small><input id="me" placeholder="Type your name" aria-label="Your name" maxlength="60"></div></div>
@@ -302,6 +313,7 @@ dialog::backdrop{background:#0b0d10b3}
     <div class="fbar" id="fbar" aria-hidden="true"></div>
     <div class="rgrid" id="rgrid"></div>
   </section>
+  <section id="v-robots" hidden><div class="rlist" id="rlist"></div></section>
   <section id="v-reports" hidden><div class="reps" id="reps"></div></section>
 </main>
 </div>
@@ -430,7 +442,7 @@ function avatar(n){if(!n)return'<span class="av un" title="Unassigned">?</span>'
   const ini=n.split(/\s+/).filter(Boolean).map(w=>w[0]).join("").slice(0,2).toUpperCase();
   return `<span class="av" style="background:hsl(${h} 42% 40%)" title="${esc(n)}">${esc(ini)}</span>`}
 
-const VIEWS=["board","list","fleet","reports"];let R={},T=[],mode="loading",db=null,view="board",qf=new Set(),who=null,sortK="num",sortD=-1,openId=null,delArm=false,tab="c";
+const VIEWS=["board","list","robots","fleet","reports"];let R={},T=[],mode="loading",db=null,view="board",qf=new Set(),who=null,sortK="num",sortD=-1,openId=null,delArm=false,tab="c";
 const fresh=new Set();let seen=new Map();
 
 /* static parts */
@@ -514,12 +526,12 @@ function render(){
   $("#youav").innerHTML=avatar(me());
   const bits=[`${open.length} open ticket${open.length===1?"":"s"}`];if(p1N)bits.push(`${p1N} urgent`);if(odN)bits.push(`${odN} past target`);if(shopN)bits.push(`${shopN} robot${shopN===1?"":"s"} in the shop`);
   const work=Object.values(R).filter(r=>r.status==="working").length;
-  $("#vsub").textContent={board:"",list:"",fleet:`${work} of ${FLEET.length} robots working. `,reports:""}[view]+(view==="fleet"?"":bits.join(" · "));
-  $("#tiles").hidden=true;$("#tools").hidden=view==="fleet";
+  $("#vsub").textContent={board:"",list:"",fleet:`${work} of ${FLEET.length} robots working. `,robots:`${robotList().length} robots, each with its status and ticket history.`,reports:""}[view]+(view==="fleet"||view==="robots"?"":bits.join(" · "));
+  $("#tiles").hidden=true;$("#tools").hidden=view==="fleet"||view==="robots";
   for(const b of $$(".tile"))b.setAttribute("aria-pressed",(b.dataset.t==="p1"&&qf.has("p1"))||(b.dataset.t==="od"&&qf.has("od")));
   for(const b of $$("[data-qf]"))b.setAttribute("aria-pressed",qf.has(b.dataset.qf));
   for(const b of $$("[data-go]"))b.toggleAttribute("aria-current",b.dataset.go===view),b.dataset.go===view&&b.setAttribute("aria-current","page");
-  $("#vt").textContent={board:"Ticket board",list:"All tickets",fleet:"Fleet health",reports:"Reports"}[view];
+  $("#vt").textContent={board:"Ticket board",list:"All tickets",robots:"All robots",fleet:"Fleet health",reports:"Reports"}[view];
   for(const v of VIEWS)$("#v-"+v).hidden=v!==view;
   const sites=[...new Set(T.map(t=>t.site).filter(Boolean))].sort(),fs=$("#fs"),sv=fs.value;
   fs.innerHTML='<option value="">All sites</option>'+sites.map(s=>`<option>${esc(s)}</option>`).join("");fs.value=sites.includes(sv)?sv:"";
@@ -537,7 +549,7 @@ function render(){
         for(const e of $$(`[data-c="${s}"]`))e.textContent=c.length;
         $(`[data-cards="${s}"]`).innerHTML=c.map(card).join("")||`<div class="empty">${T.length?"Nothing here":"No tickets yet"}</div>`;
       }
-    }else if(view==="list")renderList(L);else if(view==="fleet")renderFleet();else renderReports(L);
+    }else if(view==="list")renderList(L);else if(view==="robots")renderRobots();else if(view==="fleet")renderFleet();else renderReports(L);
   }
   if(openId&&$("#dd").open)fill();
   fresh.clear();
@@ -611,6 +623,23 @@ function renderFleet(){
   rfresh.clear();
 }
 
+/* robots page: every robot with its status, ticket numbers, full ticket history and status history */
+const rexp=new Set();
+function renderRobots(){
+  const list=robotList().sort((a,b)=>a.name.localeCompare(b.name));
+  $("#rlist").innerHTML=list.map(r=>{
+    const s=RS[r.status],c=s?s[1]:"var(--line)",mine=T.filter(t=>t.robot===r.name).sort((a,b)=>b.created-a.created),open=mine.filter(isOpen);
+    const fixed=mine.filter(t=>t.resolvedAt),avg=fixed.length?dur(fixed.reduce((a,t)=>a+(t.resolvedAt-t.created),0)/fixed.length):"–";
+    const all=rexp.has(r.name),rows=all?mine:mine.slice(0,5),lg=Array.isArray(r.log)?r.log:[];
+    const stc={new:"var(--slate)",assigned:"var(--blue)",progress:"var(--amber)",resolved:"var(--green)",closed:"var(--green)"};
+    return `<article class="rrow" style="--c:${c}">
+    <div class="rhead"><span class="glyph">${ROBOT_SVG}</span><div><h3>${esc(r.name)}</h3><div class="m">${esc(r.home||"No home set")}${r.since?" · "+(r.status==="working"?"working":"in this state")+" for "+dur(Date.now()-r.since):""}</div></div><span class="pill">${s?s[0]:"No status yet"}</span></div>
+    <div class="rstats"><span><b>${open.length}</b>open</span><span><b>${mine.length}</b>tickets in total</span><span><b>${avg}</b>average time to fix</span></div>
+    ${mine.length?`<table class="rtk stack"><thead><tr><th>Ticket</th><th>Problem</th><th>Priority</th><th>Status</th><th>Opened</th></tr></thead><tbody>${rows.map(t=>`<tr data-id="${esc(t.id)}" tabindex="0"><td class="n">${esc(key(t))}</td><td>${esc(t.title)}${over(t)?' <span class="hot">overdue</span>':""}</td><td>${esc(PRI_L[t.pri]||t.pri)}</td><td class="n"><span class="sdot" style="--c:${stc[t.status]||"var(--line)"}"></span>${esc(SL[t.status]||t.status)}</td><td class="n">${when(t.created)}</td></tr>`).join("")}</tbody></table>
+    ${mine.length>5?`<button class="link" data-rx="${esc(r.name)}">${all?"Show the latest 5":"Show all "+mine.length+" tickets"}</button>`:""}`:'<p class="empty">No tickets for this robot yet.</p>'}
+    ${lg.length?`<details><summary>Status history</summary>${[...lg].reverse().map(e=>`<p><b>${esc(e.who)}</b> · ${when(e.t)}<br>${esc(e.text)}</p>`).join("")}</details>`:""}
+    </article>`}).join("")||'<p class="empty">No robots yet.</p>';
+}
 function askShop(name){
   if(needName())return;
   const r=robotList().find(x=>x.name===name)||{},f=$("#nf");openCreate();shopFor=name;
@@ -712,6 +741,7 @@ inl.addEventListener("submit",async e=>{e.preventDefault();const s=inl.t.value.t
 const main=$("main");
 main.addEventListener("click",e=>{
   const rs=e.target.closest("[data-rs]");if(rs){rs.dataset.rs==="shop"?askShop(rs.dataset.rn):setRobot(rs.dataset.rn,rs.dataset.rs);return}
+  const rx=e.target.closest("[data-rx]");if(rx){const n=rx.dataset.rx;rexp.has(n)?rexp.delete(n):rexp.add(n);render();return}
   const rt=e.target.closest("[data-rt]");if(rt){$("#q").value=rt.dataset.rt;go("board");return}
   const fsb=e.target.closest("[data-fs]");if(fsb){fstat=fstat===fsb.dataset.fs?null:fsb.dataset.fs;render();return}
   const q=e.target.closest("[data-qa]");
@@ -749,7 +779,7 @@ document.addEventListener("keydown",e=>{
   if(e.ctrlKey||e.metaKey||e.altKey||document.querySelector("dialog[open]")||/INPUT|TEXTAREA|SELECT/.test(e.target.tagName))return;
   const k=e.key.toLowerCase();
   if(k==="c"){e.preventDefault();openCreate()}else if(k==="/"){e.preventDefault();$("#q").focus()}
-  else if(k==="b")go("board");else if(k==="l")go("list");else if(k==="r")go("reports");else if(k==="d")setMode(isDark()?"light":"dark");else if(k==="f")go("fleet");
+  else if(k==="b")go("board");else if(k==="l")go("list");else if(k==="r")go("reports");else if(k==="d")setMode(isDark()?"light":"dark");else if(k==="f")go("fleet");else if(k==="o")go("robots");
 });
 setInterval(()=>{if(mode!=="loading"&&!document.querySelector("dialog[open]")&&!main.contains(document.activeElement))render()},60000);
 
