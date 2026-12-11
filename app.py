@@ -1,22 +1,31 @@
 """Robot fleet tickets - Python version.
 
-A small Flask server with a SQLite database. It serves the same app page (index.html) and stores
-tickets and robot statuses on this computer, instead of in the claude.ai artifact's shared database.
+A small Flask server that serves the app page (index.html) and stores tickets and robot statuses.
+On your computer it uses a SQLite file (tickets.db). On a server it uses Postgres when DATABASE_URL is set.
 
   python app.py                          start the app, then open http://localhost:5050
   python app.py --port 8000              use another port
   python app.py feed                     add today's simulated tickets (daily_tickets.py)
-  python app.py feed --backfill 14       first run: also fill in the last 14 days
+  python app.py feed --backfill 14       also fill in the last 14 days (done automatically when the database is empty)
+
+On a server (see render.yaml) it runs with gunicorn:  gunicorn app:app
+Settings, all optional:
+  DATABASE_URL     Postgres connection string; without it, tickets.db next to this file is used
+  APP_USERNAME     with APP_PASSWORD, everyone must sign in with this username and password
+  APP_PASSWORD
 
 The page talks to the server through a tiny REST API:
   GET    /api/<tickets|robots>           every document as [{id, data, version}]
   PUT    /api/<tickets|robots>/<id>      save one document (JSON object body)
   DELETE /api/<tickets|robots>/<id>      delete one document
+  GET    /healthz                        "ok" (no sign-in needed; used by the host's health check)
 """
 from __future__ import annotations
 
 import argparse
+import hmac
 import json
+import os
 import re
 import sqlite3
 import subprocess
@@ -24,10 +33,14 @@ import sys
 import tempfile
 from pathlib import Path
 
-from flask import Flask, abort, jsonify, request, send_file
+from flask import Flask, Response, abort, jsonify, request, send_file
 
 HERE = Path(__file__).resolve().parent
 DB_PATH = HERE / "tickets.db"
+DATABASE_URL = os.environ.get("DATABASE_URL", "").strip()
+USE_POSTGRES = DATABASE_URL.startswith(("postgres://", "postgresql://"))
+APP_USERNAME = os.environ.get("APP_USERNAME", "")
+APP_PASSWORD = os.environ.get("APP_PASSWORD", "")
 COLLECTIONS = {"tickets", "robots"}
 DOC_ID = re.compile(r"^[A-Za-z0-9_.-]{1,80}$")
 MAX_DOC_BYTES = 200_000  # one ticket with a long history is a few KB
@@ -35,38 +48,59 @@ MAX_DOC_BYTES = 200_000  # one ticket with a long history is a few KB
 
 # ---------- storage: one table of JSON documents, each with a version that goes up on every save ----------
 
-def connect() -> sqlite3.Connection:
-    con = sqlite3.connect(DB_PATH)
-    con.row_factory = sqlite3.Row
-    con.execute(
-        "CREATE TABLE IF NOT EXISTS docs ("
-        " coll TEXT NOT NULL, id TEXT NOT NULL, data TEXT NOT NULL, version INTEGER NOT NULL,"
-        " PRIMARY KEY (coll, id))"
-    )
-    return con
+class Store:
+    """A database connection for one request or job: SQLite locally, Postgres when DATABASE_URL is set.
+    Use it in a `with` block: changes are committed at the end, or rolled back if something fails."""
 
+    def __init__(self) -> None:
+        if USE_POSTGRES:
+            import psycopg  # only needed on the server
 
-def list_docs(con: sqlite3.Connection, coll: str) -> list[dict]:
-    rows = con.execute("SELECT id, data, version FROM docs WHERE coll = ? ORDER BY id", (coll,))
-    return [{"id": r["id"], "data": json.loads(r["data"]), "version": r["version"]} for r in rows]
+            self.con = psycopg.connect(DATABASE_URL)
+            self.mark = "%s"
+        else:
+            self.con = sqlite3.connect(DB_PATH)
+            self.mark = "?"
+        self.run(
+            "CREATE TABLE IF NOT EXISTS docs ("
+            " coll TEXT NOT NULL, id TEXT NOT NULL, data TEXT NOT NULL, version INTEGER NOT NULL,"
+            " PRIMARY KEY (coll, id))"
+        )
 
+    def run(self, sql: str, args: tuple = ()):
+        cur = self.con.cursor()
+        cur.execute(sql.replace("?", self.mark), args)
+        return cur
 
-def put_doc(con: sqlite3.Connection, coll: str, doc_id: str, data: dict, if_version: int | None = None) -> bool:
-    """Save a document. With if_version, only save if nobody changed it since that version."""
-    row = con.execute("SELECT version FROM docs WHERE coll = ? AND id = ?", (coll, doc_id)).fetchone()
-    if if_version is not None and row is not None and row["version"] != if_version:
-        return False
-    version = row["version"] + 1 if row else 1
-    con.execute(
-        "INSERT INTO docs (coll, id, data, version) VALUES (?, ?, ?, ?)"
-        " ON CONFLICT (coll, id) DO UPDATE SET data = excluded.data, version = excluded.version",
-        (coll, doc_id, json.dumps(data, ensure_ascii=False), version),
-    )
-    return True
+    def __enter__(self) -> "Store":
+        return self
 
+    def __exit__(self, kind, err, tb) -> None:
+        if kind is None:
+            self.con.commit()
+        else:
+            self.con.rollback()
+        self.con.close()
 
-def delete_doc(con: sqlite3.Connection, coll: str, doc_id: str) -> None:
-    con.execute("DELETE FROM docs WHERE coll = ? AND id = ?", (coll, doc_id))
+    def list_docs(self, coll: str) -> list[dict]:
+        rows = self.run("SELECT id, data, version FROM docs WHERE coll = ? ORDER BY id", (coll,)).fetchall()
+        return [{"id": i, "data": json.loads(d), "version": v} for i, d, v in rows]
+
+    def put_doc(self, coll: str, doc_id: str, data: dict, if_version: int | None = None) -> bool:
+        """Save a document. With if_version, only save if nobody changed it since that version."""
+        lock = " FOR UPDATE" if USE_POSTGRES else ""  # Postgres: hold the row so two saves can't cross
+        row = self.run(f"SELECT version FROM docs WHERE coll = ? AND id = ?{lock}", (coll, doc_id)).fetchone()
+        if if_version is not None and row is not None and row[0] != if_version:
+            return False
+        self.run(
+            "INSERT INTO docs (coll, id, data, version) VALUES (?, ?, ?, ?)"
+            " ON CONFLICT (coll, id) DO UPDATE SET data = excluded.data, version = excluded.version",
+            (coll, doc_id, json.dumps(data, ensure_ascii=False), row[0] + 1 if row else 1),
+        )
+        return True
+
+    def delete_doc(self, coll: str, doc_id: str) -> None:
+        self.run("DELETE FROM docs WHERE coll = ? AND id = ?", (coll, doc_id))
 
 
 # ---------- web app ----------
@@ -74,9 +108,25 @@ def delete_doc(con: sqlite3.Connection, coll: str, doc_id: str) -> None:
 app = Flask(__name__)
 
 
+@app.before_request
+def sign_in():
+    """When APP_USERNAME and APP_PASSWORD are set, every page and API call needs them (the browser asks once)."""
+    if not (APP_USERNAME and APP_PASSWORD) or request.path == "/healthz":
+        return None
+    auth = request.authorization
+    if auth and hmac.compare_digest(auth.username or "", APP_USERNAME) and hmac.compare_digest(auth.password or "", APP_PASSWORD):
+        return None
+    return Response("Sign in to see the robot fleet tickets.", 401, {"WWW-Authenticate": 'Basic realm="Robot fleet tickets", charset="UTF-8"'})
+
+
 def checked(coll: str, doc_id: str | None = None) -> None:
     if coll not in COLLECTIONS or (doc_id is not None and not DOC_ID.match(doc_id)):
         abort(404)
+
+
+@app.get("/healthz")
+def health():
+    return "ok"
 
 
 @app.get("/")
@@ -87,8 +137,8 @@ def page():
 @app.get("/api/<coll>")
 def get_all(coll: str):
     checked(coll)
-    with connect() as con:
-        return jsonify(list_docs(con, coll))
+    with Store() as st:
+        return jsonify(st.list_docs(coll))
 
 
 @app.put("/api/<coll>/<doc_id>")
@@ -99,27 +149,31 @@ def save(coll: str, doc_id: str):
     data = request.get_json(silent=True)
     if not isinstance(data, dict):
         abort(400, "Send the document as a JSON object")
-    with connect() as con:
-        put_doc(con, coll, doc_id, data)
+    with Store() as st:
+        st.put_doc(coll, doc_id, data)
     return "", 204
 
 
 @app.delete("/api/<coll>/<doc_id>")
 def remove(coll: str, doc_id: str):
     checked(coll, doc_id)
-    with connect() as con:
-        delete_doc(con, coll, doc_id)
+    with Store() as st:
+        st.delete_doc(coll, doc_id)
     return "", 204
 
 
-# ---------- daily feed: run daily_tickets.py against this database ----------
+# ---------- daily feed: run daily_tickets.py against the database ----------
 
 def feed(backfill: int) -> None:
-    with connect() as con, tempfile.TemporaryDirectory() as tmp:
+    with Store() as st, tempfile.TemporaryDirectory() as tmp:
+        tickets = st.list_docs("tickets")
+        if not tickets and not backfill:
+            backfill = 14  # first run on a fresh database: fill in two weeks so the app has history
+            print("Database is empty: filling in the last 14 days first.")
         dumps = []
-        for coll in ("tickets", "robots"):
+        for coll, docs in (("tickets", tickets), ("robots", st.list_docs("robots"))):
             path = Path(tmp) / f"{coll}.jsonl"
-            path.write_text("\n".join(json.dumps(d, ensure_ascii=False) for d in list_docs(con, coll)), encoding="utf-8")
+            path.write_text("\n".join(json.dumps(d, ensure_ascii=False) for d in docs), encoding="utf-8")
             dumps.append(str(path))
         cmd = [sys.executable, str(HERE / "daily_tickets.py"), *dumps]
         if backfill:
@@ -127,16 +181,16 @@ def feed(backfill: int) -> None:
         run = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8")
         if run.returncode != 0:
             sys.exit(f"daily_tickets.py failed:\n{run.stderr}")
-        ops = json.loads(run.stdout)
         saved = skipped = 0
-        for op in ops:
+        for op in json.loads(run.stdout):
             coll, doc_id = op["path"].split("/", 1)
-            if coll in COLLECTIONS and op.get("op") == "set" and put_doc(con, coll, doc_id, op["data"], op.get("ifVersion")):
+            if coll in COLLECTIONS and op.get("op") == "set" and st.put_doc(coll, doc_id, op["data"], op.get("ifVersion")):
                 saved += 1
             else:
                 skipped += 1
         print(run.stderr.strip())
-        print(f"Saved {saved} changes to {DB_PATH.name}" + (f" ({skipped} skipped: changed by someone meanwhile)" if skipped else ""))
+        where = "Postgres" if USE_POSTGRES else DB_PATH.name
+        print(f"Saved {saved} changes to {where}" + (f" ({skipped} skipped: changed by someone meanwhile)" if skipped else ""))
 
 
 def main() -> None:
@@ -149,7 +203,8 @@ def main() -> None:
     if a.cmd == "feed":
         feed(a.backfill)
         return
-    connect().close()
+    with Store():
+        pass  # create the table up front
     print(f"Robot fleet tickets: open http://localhost:{a.port}  (Ctrl+C to stop)")
     app.run(host="127.0.0.1", port=a.port)
 

@@ -34,6 +34,28 @@ python app.py feed                   # each day: add today's tickets
 | GET | `/api/tickets` or `/api/robots` | every document as `[{id, data, version}]` |
 | PUT | `/api/<tickets or robots>/<id>` | save one document (JSON object body) |
 | DELETE | `/api/<tickets or robots>/<id>` | delete one document |
+| GET | `/healthz` | `ok`, without signing in (for the host's health check) |
+
+## Put it on a real server (Render)
+
+On a server the app stores everything in **Postgres** (set `DATABASE_URL`) instead of the `tickets.db` file,
+which a host like Render wipes on every restart. Set `APP_USERNAME` and `APP_PASSWORD` and everyone must
+sign in with them; the browser asks once. Without them the app is open, as it is on your own computer.
+
+`render.yaml` sets the whole thing up on Render:
+
+1. Push this repo to GitHub (done).
+2. On https://dashboard.render.com choose **New → Blueprint**, connect GitHub, and pick `robot-fleet-tickets`.
+3. Render shows three things to create: the web app, a Postgres database and the daily feed job.
+   Type a username and a strong password for `APP_USERNAME` and `APP_PASSWORD`, then click **Apply**.
+4. When the web app says **Live**, open its address (like `https://robot-fleet-tickets.onrender.com`) and sign in.
+5. The database starts empty. Fill it once: open the **robot-fleet-daily-feed** job and click **Trigger Run**
+   (on an empty database the feed fills in the last 14 days by itself). After that it runs every day at 6 PM Pacific.
+
+Costs on Render, as of writing: the web app and database have free plans (the free database expires after
+30 days, and a free web app sleeps when nobody uses it, so the first visit after a while takes a few seconds).
+Cron jobs are not free; the daily feed needs the smallest paid plan, or remove it from `render.yaml` and run
+`python app.py feed` some other way.
 
 ## The daily feed on claude.ai
 
