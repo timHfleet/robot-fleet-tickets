@@ -231,6 +231,8 @@ dialog::backdrop{background:#0b0d10b3}
 .rc .acts2{display:flex;flex-wrap:wrap;gap:6px}
 .rc details{font-size:13px}.rc summary{cursor:pointer;color:var(--mute);min-height:28px}
 .rc details p{margin:4px 0}
+/* robot names never split; on a narrow card the status badge moves under the name instead */
+.rc h3{flex-wrap:wrap}.rc h3>span:nth-child(2),.rhead h3{white-space:nowrap}
 /* robots page */
 .rlist{display:grid;gap:14px}
 .rrow{background:var(--card);border-radius:14px;padding:16px 18px;box-shadow:var(--shadow);border-left:6px solid var(--c);display:grid;gap:12px}
@@ -588,7 +590,7 @@ function renderReports(L){
 
 /* fleet health */
 const ROBOT_SVG='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6" y="3" width="12" height="9" rx="3"/><circle cx="10" cy="7.5" r=".9" fill="currentColor"/><circle cx="14" cy="7.5" r=".9" fill="currentColor"/><path d="M12 12v3M7 15h10v6H7zM4 16l3 1M20 16l-3 1"/></svg>';
-const RS={working:["Working","#1f8a5b","On tasks at its home"],shop:["In shop","#e8251a","Pulled for repair"],ready:["Fixed · ready to deploy","#2f6fb3","Repaired, waiting to go out"],idle:["Idle","#7a858f","Healthy, no tasks right now"]};
+const RS={working:["Working","#1f8a5b","On tasks at its home"],shop:["In shop","#e8251a","Pulled for repair"],ready:["Fixed and ready","#2f6fb3","Repaired, ready to deploy"],idle:["Idle","#7a858f","Healthy, no tasks right now"]};
 const RACT={working:[["shop","Send to shop"],["idle","Set idle"]],shop:[["ready","Mark fixed"]],ready:[["working","Deploy"],["shop","Back to shop"]],idle:[["working","Back to work"],["shop","Send to shop"]]};
 let fstat=null,shopFor=null;const rfresh=new Set();
 const robotList=()=>[...new Set([...FLEET,...Object.keys(R)])].map(n=>R[n]||{name:n,status:"",home:"",since:0,log:[]});
